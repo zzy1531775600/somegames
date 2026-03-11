@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>五子棋游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        h1 {
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+        .game-wrapper {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .game-info {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .player-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            transition: all 0.3s;
+        }
+        .player-info.active {
+            background: #f0f0f0;
+            transform: scale(1.02);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .player-info.winner {
+            background: #90EE90;
+            animation: pulse 0.5s ease-in-out 3;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .stone {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: inset -2px -2px 5px rgba(0,0,0,0.3), 2px 2px 5px rgba(0,0,0,0.2);
+        }
+        .stone.black {
+            background: radial-gradient(circle at 30% 30%, #666, #000);
+        }
+        .stone.white {
+            background: radial-gradient(circle at 30% 30%, #fff, #ddd);
+        }
+        .player-name {
+            font-weight: bold;
+            font-size: 16px;
+        }
+        .game-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s;
+            color: white;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        .btn:active {
+            transform: translateY(0);
+        }
+        .btn-primary { background: #4CAF50; }
+        .btn-warning { background: #FF9800; }
+        .btn-info { background: #2196F3; }
+        .btn-danger { background: #f44336; }
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .mode-select {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .mode-select label {
+            font-weight: bold;
+            color: #333;
+        }
+        .mode-select select {
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .difficulty-select {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .difficulty-select.show {
+            display: flex;
+        }
+        .game-board-container {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        #gameBoard {
+            cursor: pointer;
+            display: block;
+        }
+        .status-message {
+            text-align: center;
+            padding: 15px;
+            background: #f0f0f0;
+            border-radius: 5px;
+            margin-top: 10px;
+            font-weight: bold;
+            color: #333;
+        }
+        .last-move {
+            font-size: 12px;
+            color: #666;
+            margin-left: 5px;
+        }
+        .history-panel {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            max-height: 400px;
+            overflow-y: auto;
+            min-width: 200px;
+        }
+        .history-panel h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+        .history-list {
+            list-style: none;
+        }
+        .history-list li {
+            padding: 5px 10px;
+            border-bottom: 1px solid #eee;
+            font-size: 13px;
+        }
+        .history-list li:last-child {
+            border-bottom: none;
+        }
+        .history-list li.current {
+            background: #e3f2fd;
+            font-weight: bold;
+        }
+        .game-stats {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+        }
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>五子棋游戏</h1>
+    <div class="game-wrapper">
+        <div class="left-panel">
+            <div class="game-info">
+                <div class="player-info" id="player1Info">
+                    <span class="stone black"></span>
+                    <span class="player-name" id="player1Name">黑方</span>
+                    <span class="last-move" id="lastMove1"></span>
+                </div>
+                <div class="player-info" id="player2Info">
+                    <span class="stone white"></span>
+                    <span class="player-name" id="player2Name">白方</span>
+                    <span class="last-move" id="lastMove2"></span>
+                </div>
+                <div class="mode-select">
+                    <label>游戏模式</label>
+                    <select id="gameMode" onchange="changeMode()">
+                        <option value="pvp">双人对战</option>
+                        <option value="pve">人机对战</option>
+                    </select>
+                </div>
+                <div class="difficulty-select" id="difficultySelect">
+                    <label>AI难度</label>
+                    <select id="difficulty">
+                        <option value="easy">简单</option>
+                        <option value="normal" selected>普通</option>
+                        <option value="hard">困难</option>
+                    </select>
+                </div>
+                <div class="game-controls">
+                    <button class="btn btn-primary" onclick="startGame()">重新开始</button>
+                    <button class="btn btn-warning" id="undoBtn" onclick="undo()" disabled>悔棋</button>
+                    <button class="btn btn-info" onclick="toggleHistory()">显示/隐藏历史</button>
+                </div>
+                <div class="status-message" id="statusMessage">点击棋盘开始游戏</div>
+            </div>
+            <div class="game-stats" id="gameStats">
+                <div class="stat-item">
+                    <span>总回合数:</span>
+                    <span id="totalMoves">0</span>
+                </div>
+                <div class="stat-item">
+                    <span>黑方用时:</span>
+                    <span id="blackTime">0秒</span>
+                </div>
+                <div class="stat-item">
+                    <span>白方用时:</span>
+                    <span id="whiteTime">0秒</span>
+                </div>
+            </div>
+        </div>
+        <div class="game-board-container">
+            <canvas id="gameBoard"></canvas>
+        </div>
+        <div class="history-panel" id="historyPanel">
+            <h3>下棋历史</h3>
+            <ul class="history-list" id="historyList"></ul>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameBoard');
+        const ctx = canvas.getContext('2d');
+        
+        const BOARD_SIZE = 15;
+        const CELL_SIZE = 40;
+        const PADDING = 30;
+        const BOARD_COLOR = '#DEB887';
+        const LINE_COLOR = '#8B4513';
+        
+        canvas.width = CELL_SIZE * (BOARD_SIZE - 1) + PADDING * 2;
+        canvas.height = CELL_SIZE * (BOARD_SIZE - 1) + PADDING * 2;
+
+        let board = [];
+        let currentPlayer = 1;
+        let gameOver = false;
+        let gameStarted = false;
+        let gameMode = 'pvp';
+        let difficulty = 'normal';
+        let history = [];
+        let winnerLine = [];
+        let blackTime = 0;
+        let whiteTime = 0;
+        let timerInterval = null;
+        let isAIThinking = false;
+
+        const playerColors = {
+            1: '#000000',
+            2: '#FFFFFF'
+        };
+
+        function initBoard() {
+            board = [];
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                board[i] = [];
+                for (let j = 0; j < BOARD_SIZE; j++) {
+                    board[i][j] = 0;
+                }
+            }
+        }
+
+        function drawBoard() {
+            ctx.fillStyle = BOARD_COLOR;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = LINE_COLOR;
+            ctx.lineWidth = 1;
+
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                ctx.beginPath();
+                ctx.moveTo(PADDING, PADDING + i * CELL_SIZE);
+                ctx.lineTo(PADDING + (BOARD_SIZE - 1) * CELL_SIZE, PADDING + i * CELL_SIZE);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(PADDING + i * CELL_SIZE, PADDING);
+                ctx.lineTo(PADDING + i * CELL_SIZE, PADDING + (BOARD_SIZE - 1) * CELL_SIZE);
+                ctx.stroke();
+            }
+
+            const starPoints = [[3, 3], [11, 3], [7, 7], [3, 11], [11, 11]];
+            ctx.fillStyle = LINE_COLOR;
+            for (let point of starPoints) {
+                ctx.beginPath();
+                ctx.arc(PADDING + point[0] * CELL_SIZE, PADDING + point[1] * CELL_SIZE, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawPiece(x, y, player) {
+            const centerX = PADDING + x * CELL_SIZE;
+            const centerY = PADDING + y * CELL_SIZE;
+            const radius = CELL_SIZE / 2 - 3;
+
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+            
+            const gradient = ctx.createRadialGradient(
+                centerX - radius/3, centerY - radius/3, radius/10,
+                centerX, centerY, radius
+            );
+
+            if (player === 1) {
+                gradient.addColorStop(0, '#666666');
+                gradient.addColorStop(1, '#000000');
+            } else {
+                gradient.addColorStop(0, '#FFFFFF');
+                gradient.addColorStop(1, '#DDDDDD');
+            }
+
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            ctx.strokeStyle = player === 1 ? '#333333' : '#AAAAAA';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 0;
+        }
+
+        function drawAllPieces() {
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                for (let j = 0; j < BOARD_SIZE; j++) {
+                    if (board[i][j] !== 0) {
+                        drawPiece(i, j, board[i][j]);
+                    }
+                }
+            }
+        }
+
+        function drawLastMoveMarker() {
+            if (history.length === 0) return;
+            const lastMove = history[history.length - 1];
+            const centerX = PADDING + lastMove.x * CELL_SIZE;
+            const centerY = PADDING + lastMove.y * CELL_SIZE;
+            
+            ctx.strokeStyle = lastMove.player === 1 ? '#FF0000' : '#0000FF';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 8, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        function drawWinnerLine() {
+            if (winnerLine.length === 0) return;
+            
+            ctx.strokeStyle = '#FF0000';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(PADDING + winnerLine[0].x * CELL_SIZE, PADDING + winnerLine[0].y * CELL_SIZE);
+            ctx.lineTo(PADDING + winnerLine[winnerLine.length - 1].x * CELL_SIZE, PADDING + winnerLine[winnerLine.length - 1].y * CELL_SIZE);
+            ctx.stroke();
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawBoard();
+            drawAllPieces();
+            drawLastMoveMarker();
+            drawWinnerLine();
+        }
+
+        function getBoardPosition(event) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const x = (event.clientX - rect.left) * scaleX;
+            const y = (event.clientY - rect.top) * scaleY;
+
+            const boardX = Math.round((x - PADDING) / CELL_SIZE);
+            const boardY = Math.round((y - PADDING) / CELL_SIZE);
+
+            if (boardX >= 0 && boardX < BOARD_SIZE && boardY >= 0 && boardY < BOARD_SIZE) {
+                const pieceX = PADDING + boardX * CELL_SIZE;
+                const pieceY = PADDING + boardY * CELL_SIZE;
+                const distance = Math.sqrt((x - pieceX) ** 2 + (y - pieceY) ** 2);
+                
+                if (distance <= CELL_SIZE / 2) {
+                    return { x: boardX, y: boardY };
+                }
+            }
+            return null;
+        }
+
+        function checkWin(x, y, player) {
+            const directions = [
+                [[1, 0], [-1, 0]],
+                [[0, 1], [0, -1]],
+                [[1, 1], [-1, -1]],
+                [[1, -1], [-1, 1]]
+            ];
+
+            for (let dirs of directions) {
+                let count = 1;
+                let line = [{x, y}];
+
+                for (let dir of dirs) {
+                    let nx = x + dir[0];
+                    let ny = y + dir[1];
+                    while (nx >= 0 && nx < BOARD_SIZE && ny >= 0 && ny < BOARD_SIZE && board[nx][ny] === player) {
+                        count++;
+                        line.push({x: nx, y: ny});
+                        nx += dir[0];
+                        ny += dir[1];
+                    }
+                }
+
+                if (count >= 5) {
+                    winnerLine = line;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function makeMove(x, y) {
+            if (gameOver || board[x][y] !== 0) return false;
+            if (gameMode === 'pve' && currentPlayer === 2 && !isAIThinking) return false;
+
+            board[x][y] = currentPlayer;
+            history.push({ x, y, player: currentPlayer });
+
+            render();
+
+            if (checkWin(x, y, currentPlayer)) {
+                endGame(currentPlayer);
+                return true;
+            }
+
+            if (history.length === BOARD_SIZE * BOARD_SIZE) {
+                endGame(0);
+                return true;
+            }
+
+            currentPlayer = currentPlayer === 1 ? 2 : 1;
+            updatePlayerInfo();
+            updateHistory();
+            updateStatusMessage();
+
+            document.getElementById('undoBtn').disabled = history.length === 0;
+
+            if (gameMode === 'pve' && currentPlayer === 2 && !gameOver) {
+                isAIThinking = true;
+                setTimeout(() => {
+                    makeAIMove();
+                    isAIThinking = false;
+                }, 500);
+            }
+
+            return true;
+        }
+
+        function makeAIMove() {
+            const difficultyLevel = document.getElementById('difficulty').value;
+            let move;
+
+            if (difficultyLevel === 'easy') {
+                move = getEasyAIMove();
+            } else if (difficultyLevel === 'normal') {
+                move = getNormalAIMove();
+            } else {
+                move = getHardAIMove();
+            }
+
+            if (move) {
+                makeMove(move.x, move.y);
+            }
+        }
+
+        function evaluatePosition(x, y, player) {
+            if (board[x][y] !== 0) return -1000;
+
+            board[x][y] = player;
+            const score = evaluateBoard(player);
+            board[x][y] = 0;
+            return score;
+        }
+
+        function evaluateBoard(player) {
+            let score = 0;
+            const opponent = player === 1 ? 2 : 1;
+            
+            const directions = [[1, 0], [0, 1], [1, 1], [1, -1]];
+            
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                for (let j = 0; j < BOARD_SIZE; j++) {
+                    if (board[i][j] === player) {
+                        for (let dir of directions) {
+                            let count = 1;
+                            let openEnds = 0;
+                            
+                            let nx = i + dir[0];
+                            let ny = j + dir[1];
+                            if (nx >= 0 && nx < BOARD_SIZE && ny >= 0 && ny < BOARD_SIZE && board[nx][ny] === 0) {
+                                openEnds++;
+                            }
+                            
+                            while (nx >= 0 && nx < BOARD_SIZE && ny >= 0 && ny < BOARD_SIZE && board[nx][ny] === player) {
+                                count++;
+                                nx += dir[0];
+                                ny += dir[1];
+                            }
+                            
+                            if (nx >= 0 && nx < BOARD_SIZE && ny >= 0 && ny < BOARD_SIZE && board[nx][ny] === 0) {
+                                openEnds++;
+                            }
+                            
+                            if (count >= 5) score += 100000;
+                            else if (count === 4 && openEnds === 2) score += 10000;
+                            else if (count === 4 && openEnds === 1) score += 1000;
+                            else if (count === 3 && openEnds === 2) score += 1000;
+                            else if (count === 3 && openEnds === 1) score += 100;
+                            else if (count === 2 && openEnds === 2) score += 100;
+                            else if (count === 2 && openEnds === 1) score += 10;
+                        }
+                    }
+                }
+            }
+            
+            return score;
+        }
+
+        function getEasyAIMove() {
+            const emptyPositions = [];
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                for (let j = 0; j < BOARD_SIZE; j++) {
+                    if (board[i][j] === 0) {
+                        if (hasNeighbor(i, j, 2)) {
+                            emptyPositions.push({ x: i, y: j });
+                        }
+                    }
+                }
+            }
+
+            if (emptyPositions.length === 0) {
+                return { x: Math.floor(BOARD_SIZE / 2), y: Math.floor(BOARD_SIZE / 2) };
+            }
+
+            return emptyPositions[Math.floor(Math.random() * emptyPositions.length)];
+        }
+
+        function getNormalAIMove() {
+            const emptyPositions = [];
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                for (let j = 0; j < BOARD_SIZE; j++) {
+                    if (board[i][j] === 0 && hasNeighbor(i, j, 2)) {
+                        const attackScore = evaluatePosition(i, j, 2);
+                        const defenseScore = evaluatePosition(i, j, 1);
+                        emptyPositions.push({ 
+                            x: i, 
+                            y: j, 
+                            score: attackScore + defenseScore 
+                        });
+                    }
+                }
+            }
+
+            if (emptyPositions.length === 0) {
+                return { x: Math.floor(BOARD_SIZE / 2), y: Math.floor(BOARD_SIZE / 2) };
+            }
+
+            emptyPositions.sort((a, b) => b.score - a.score);
+            const topMoves = emptyPositions.slice(0, Math.min(5, emptyPositions.length));
+            return topMoves[Math.floor(Math.random() * topMoves.length)];
+        }
+
+        function getHardAIMove() {
+            const emptyPositions = [];
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                for (let j = 0; j < BOARD_SIZE; j++) {
+                    if (board[i][j] === 0 && hasNeighbor(i, j, 2)) {
+                        const attackScore = evaluatePosition(i, j, 2);
+                        const defenseScore = evaluatePosition(i, j, 1);
+                        emptyPositions.push({ 
+                            x: i, 
+                            y: j, 
+                            score: attackScore * 1.1 + defenseScore 
+                        });
+                    }
+                }
+            }
+
+            if (emptyPositions.length === 0) {
+                return { x: Math.floor(BOARD_SIZE / 2), y: Math.floor(BOARD_SIZE / 2) };
+            }
+
+            emptyPositions.sort((a, b) => b.score - a.score);
+            return emptyPositions[0];
+        }
+
+        function hasNeighbor(x, y, distance) {
+            for (let dx = -distance; dx <= distance; dx++) {
+                for (let dy = -distance; dy <= distance; dy++) {
+                    if (dx === 0 && dy === 0) continue;
+                    const nx = x + dx;
+                    const ny = y + dy;
+                    if (nx >= 0 && nx < BOARD_SIZE && ny >= 0 && ny < BOARD_SIZE && board[nx][ny] !== 0) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function undo() {
+            if (history.length === 0 || gameOver) return;
+
+            if (gameMode === 'pve') {
+                if (history.length >= 2) {
+                    const lastMove = history.pop();
+                    board[lastMove.x][lastMove.y] = 0;
+                    
+                    const secondLastMove = history.pop();
+                    board[secondLastMove.x][secondLastMove.y] = 0;
+                }
+            } else {
+                const lastMove = history.pop();
+                board[lastMove.x][lastMove.y] = 0;
+            }
+
+            currentPlayer = 1;
+            winnerLine = [];
+            gameOver = false;
+            
+            updatePlayerInfo();
+            updateHistory();
+            updateStatusMessage();
+            render();
+            
+            document.getElementById('undoBtn').disabled = history.length === 0;
+        }
+
+        function endGame(winner) {
+            gameOver = true;
+            clearInterval(timerInterval);
+            
+            let message = '';
+            if (winner === 0) {
+                message = '平局！';
+            } else if (winner === 1) {
+                message = '黑方获胜！';
+                document.getElementById('player1Info').classList.add('winner');
+            } else {
+                message = gameMode === 'pve' ? 'AI获胜！' : '白方获胜！';
+                document.getElementById('player2Info').classList.add('winner');
+            }
+            
+            document.getElementById('statusMessage').textContent = message;
+            document.getElementById('undoBtn').disabled = true;
+        }
+
+        function updatePlayerInfo() {
+            const player1Info = document.getElementById('player1Info');
+            const player2Info = document.getElementById('player2Info');
+            
+            player1Info.classList.remove('active', 'winner');
+            player2Info.classList.remove('active', 'winner');
+            
+            if (!gameOver) {
+                if (currentPlayer === 1) {
+                    player1Info.classList.add('active');
+                } else {
+                    player2Info.classList.add('active');
+                }
+            }
+        }
+
+        function updateStatusMessage() {
+            if (gameOver) return;
+            
+            let message = '';
+            if (!gameStarted) {
+                message = '点击棋盘开始游戏';
+            } else if (gameMode === 'pve' && currentPlayer === 2) {
+                message = 'AI思考中...';
+            } else {
+                message = (currentPlayer === 1 ? '黑方' : (gameMode === 'pve' ? 'AI' : '白方')) + '落子';
+            }
+            
+            document.getElementById('statusMessage').textContent = message;
+        }
+
+        function updateHistory() {
+            const historyList = document.getElementById('historyList');
+            historyList.innerHTML = '';
+            
+            history.forEach((move, index) => {
+                const li = document.createElement('li');
+                const playerName = move.player === 1 ? '黑' : (gameMode === 'pve' ? 'AI' : '白');
+                li.textContent = `${index + 1}. ${playerName}: (${move.x}, ${move.y})`;
+                if (index === history.length - 1) {
+                    li.classList.add('current');
+                }
+                historyList.appendChild(li);
+            });
+            
+            document.getElementById('totalMoves').textContent = history.length;
+        }
+
+        function updateTimer() {
+            if (currentPlayer === 1) {
+                blackTime++;
+                document.getElementById('blackTime').textContent = blackTime + '秒';
+            } else {
+                whiteTime++;
+                document.getElementById('whiteTime').textContent = whiteTime + '秒';
+            }
+        }
+
+        function startGame() {
+            initBoard();
+            currentPlayer = 1;
+            gameOver = false;
+            gameStarted = false;
+            history = [];
+            winnerLine = [];
+            blackTime = 0;
+            whiteTime = 0;
+            
+            clearInterval(timerInterval);
+            timerInterval = setInterval(updateTimer, 1000);
+            
+            gameMode = document.getElementById('gameMode').value;
+            difficulty = document.getElementById('difficulty').value;
+            
+            if (gameMode === 'pve') {
+                document.getElementById('player1Name').textContent = '玩家 (黑)';
+                document.getElementById('player2Name').textContent = 'AI (白)';
+                document.getElementById('difficultySelect').classList.add('show');
+            } else {
+                document.getElementById('player1Name').textContent = '黑方';
+                document.getElementById('player2Name').textContent = '白方';
+                document.getElementById('difficultySelect').classList.remove('show');
+            }
+            
+            document.getElementById('player1Info').classList.remove('winner');
+            document.getElementById('player2Info').classList.remove('winner');
+            document.getElementById('undoBtn').disabled = true;
+            document.getElementById('blackTime').textContent = '0秒';
+            document.getElementById('whiteTime').textContent = '0秒';
+            
+            updatePlayerInfo();
+            updateHistory();
+            updateStatusMessage();
+            render();
+        }
+
+        function changeMode() {
+            const mode = document.getElementById('gameMode').value;
+            if (mode === 'pve') {
+                document.getElementById('difficultySelect').classList.add('show');
+            } else {
+                document.getElementById('difficultySelect').classList.remove('show');
+            }
+            startGame();
+        }
+
+        function toggleHistory() {
+            const panel = document.getElementById('historyPanel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        }
+
+        canvas.addEventListener('click', function(event) {
+            const position = getBoardPosition(event);
+            if (position) {
+                gameStarted = true;
+                makeMove(position.x, position.y);
+            }
+        });
+
+        startGame();
+    </script>
+</body>
+</html>
